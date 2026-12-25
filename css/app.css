@@ -1,4 +1,2 @@
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
-}
+@import url("./tokens.css");
+@import url("./components.css");
