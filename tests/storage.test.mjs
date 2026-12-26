@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { STORAGE_KEY, loadState, saveState, clearState } from "../js/storage.js";
+import { STORAGE_KEY, loadHabits, saveHabits, clearHabits } from "../js/storage.js";
 
 function memoryStorage() {
   const values = new Map();
@@ -11,40 +11,51 @@ function memoryStorage() {
   };
 }
 
-test("未保存時は新しい初期状態を返す", () => {
-  const storage = memoryStorage();
-  const first = loadState(storage);
-  first.habits.push("test");
-  assert.deepEqual(loadState(storage), { version: 1, habits: [], activeHabitId: null });
+test("未保存の場合は空配列を返す", () => {
+  assert.deepEqual(loadHabits(memoryStorage()), []);
 });
 
-test("保存、再読み込み、初期化", () => {
+test("保存して読み込める", () => {
   const storage = memoryStorage();
-  const state = { version: 1, habits: [{ id: "a", name: "読書" }], activeHabitId: "a" };
+  const habits = [{ id: "a", name: "読書", completionDates: [] }];
+  assert.equal(saveHabits(habits, storage), true);
+  assert.deepEqual(loadHabits(storage), habits);
+});
+
+test("削除はアプリのキーだけを対象にする", () => {
+  const storage = memoryStorage();
   storage.setItem("other", "keep");
-  saveState(state, storage);
-  assert.deepEqual(loadState(storage), state);
-  clearState(storage);
-  assert.equal(storage.getItem(STORAGE_KEY), null);
+  saveHabits([{ id: "a" }], storage);
+  assert.equal(clearHabits(storage), true);
+  assert.deepEqual(loadHabits(storage), []);
   assert.equal(storage.getItem("other"), "keep");
 });
 
-test("壊れた JSON と不正な形式は元データを残して例外にする", () => {
+test("壊れた JSON と配列以外は空配列を返す", () => {
   const storage = memoryStorage();
-  for (const raw of ["{", "null", '{"version":2,"habits":[],"activeHabitId":null}']) {
+  for (const raw of ["{", "null", "{}", '"text"', "42"]) {
     storage.setItem(STORAGE_KEY, raw);
-    assert.throws(() => loadState(storage));
+    assert.deepEqual(loadHabits(storage), []);
     assert.equal(storage.getItem(STORAGE_KEY), raw);
   }
 });
 
-test("保存失敗を呼び出し元に通知する", () => {
-  const storage = { setItem() { throw new Error("quota exceeded"); } };
-  assert.throws(() => saveState({ version: 1, habits: [], activeHabitId: null }, storage), /quota exceeded/);
+test("ストレージ例外と容量超過を処理する", () => {
+  const unavailable = {
+    getItem() { throw new Error("unavailable"); },
+    setItem() { throw new Error("quota exceeded"); },
+    removeItem() { throw new Error("unavailable"); }
+  };
+  assert.deepEqual(loadHabits(unavailable), []);
+  assert.equal(saveHabits([], unavailable), false);
+  assert.equal(clearHabits(unavailable), false);
 });
 
-test("不正な状態を保存しない", () => {
+test("配列以外と JSON 化できない値は保存しない", () => {
   const storage = memoryStorage();
-  assert.throws(() => saveState({ version: 2 }, storage), TypeError);
+  const circular = [];
+  circular.push(circular);
+  assert.equal(saveHabits({}, storage), false);
+  assert.equal(saveHabits(circular, storage), false);
   assert.equal(storage.getItem(STORAGE_KEY), null);
 });
