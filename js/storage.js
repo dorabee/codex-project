@@ -1,30 +1,31 @@
-export const STORAGE_KEY = "snake-habit:v1";
+export const STORAGE_KEY = "snake-habit-app";
 
-function initialState() {
-  return { version: 1, habits: [], activeHabitId: null };
-}
-
-function validateState(state) {
-  if (
-    !state || typeof state !== "object" || Array.isArray(state) ||
-    state.version !== 1 || !Array.isArray(state.habits) ||
-    !(state.activeHabitId === null || typeof state.activeHabitId === "string")
-  ) {
-    throw new TypeError("保存データの形式が正しくありません。");
+export function loadHabits(storage) {
+  try {
+    const raw = (storage ?? globalThis.localStorage).getItem(STORAGE_KEY);
+    if (raw === null) return [];
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
-  return state;
 }
 
-export function loadState(storage = globalThis.localStorage) {
-  const raw = storage.getItem(STORAGE_KEY);
-  return raw === null ? initialState() : validateState(JSON.parse(raw));
+export function saveHabits(habits, storage) {
+  if (!Array.isArray(habits)) return false;
+  try {
+    (storage ?? globalThis.localStorage).setItem(STORAGE_KEY, JSON.stringify(habits));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function saveState(state, storage = globalThis.localStorage) {
-  validateState(state);
-  storage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-export function clearState(storage = globalThis.localStorage) {
-  storage.removeItem(STORAGE_KEY);
+export function clearHabits(storage) {
+  try {
+    (storage ?? globalThis.localStorage).removeItem(STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
