@@ -49,7 +49,9 @@ export function completeHabit(id, date, storage) {
   const habits = getHabits(storage);
   const habit = findHabitById(id, habits);
   if (!habit) return false;
+  const previousCount = habit.completionDates.length;
   addCompletionDate(habit, date);
+  if (habit.completionDates.length === previousCount) return true;
   return saveHabits(habits, storage);
 }
 
