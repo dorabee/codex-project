@@ -29,3 +29,39 @@ export function clearHabits(storage) {
     return false;
   }
 }
+
+const ACTIVE_HABIT_KEY = STORAGE_KEY + ":activeHabitId";
+
+export function loadActiveHabitId(storage) {
+  try {
+    return (storage ?? globalThis.localStorage).getItem(ACTIVE_HABIT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+// Restore the previous selection if saving the habit list fails.
+export function saveHabitsWithActiveId(habits, id, storage) {
+  try {
+    const store = storage ?? globalThis.localStorage;
+    const previous = store.getItem(ACTIVE_HABIT_KEY);
+    if (id === null) store.removeItem(ACTIVE_HABIT_KEY);
+    else store.setItem(ACTIVE_HABIT_KEY, id);
+    if (saveHabits(habits, store)) return true;
+    if (previous === null) store.removeItem(ACTIVE_HABIT_KEY);
+    else store.setItem(ACTIVE_HABIT_KEY, previous);
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+// Selection is stored separately so switching never changes habit records.
+export function saveActiveHabitId(id, storage) {
+  try {
+    (storage ?? globalThis.localStorage).setItem(ACTIVE_HABIT_KEY, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
