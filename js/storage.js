@@ -65,3 +65,17 @@ export function saveActiveHabitId(id, storage) {
     return false;
   }
 }
+
+// Clear only this app's keys, restoring selection if list removal fails.
+export function clearState(storage) {
+  try {
+    const store = storage ?? globalThis.localStorage;
+    const previous = store.getItem(ACTIVE_HABIT_KEY);
+    store.removeItem(ACTIVE_HABIT_KEY);
+    if (clearHabits(store)) return true;
+    if (previous !== null) store.setItem(ACTIVE_HABIT_KEY, previous);
+    return false;
+  } catch {
+    return false;
+  }
+}

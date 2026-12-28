@@ -1,7 +1,11 @@
 import { getActiveHabit, addHabit, completeHabit, selectHabit } from "./habitService.js";
 import { renderHabitList } from "./habitList.js";
 import { getCompletionHistory } from "./completionHistory.js";
-import { toLocalDateKey, getPreviousDateKey } from "./date.js";
+import { toLocalDateKey } from "./date.js";
+import { calculateStreak } from "./streak.js";
+import { getGrowth } from "./growth.js";
+import { sceneMarkup } from "./scene.js";
+import { clearState } from "./storage.js";
 
 const root = document.querySelector("#app");
 const asset = name => `./assets/${name}.svg`;
@@ -11,21 +15,6 @@ const categories = [
   { label: "読書", icon: "imgBookIcon" },
   { label: "その他", icon: "imgSunIcon" }
 ];
-const illustration = [
-  ["imgFrame", 0, 0, 342, 240], ["imgMoon", 275.8, 19, 23.2, 23.7],
-  ["imgNightSpecks", 93.2, 20.9, 218.9, 32], ["imgValley", 0, 67, 342, 173],
-  ["imgLeftPine", 5, 68, 31, 44], ["imgSmallPine", 27, 87, 20, 29],
-  ["imgRightPine", 312, 73, 29, 38], ["imgRestingShadow", 58.75, 170.65, 189.3, 22.5],
-  ["imgSnake", 63.61, 54.91, 213.38, 132.95], ["imgFernLeft", 7, 182, 44, 40],
-  ["imgFernRight", 290, 182, 37, 40], ["imgOchreSprouts", 45, 174, 231, 51],
-  ["imgFieldStipple", 61, 149.3, 224.7, 66.7]
-];
-
-function illustrationMarkup() {
-  return `<div class="forest-art" role="img" aria-label="森で月を目指す蛇">
-    ${illustration.map(([name, x, y, w, h]) => `<img alt="" src="${asset(name)}" style="left:${x / 342 * 100}%;top:${y / 240 * 100}%;width:${w / 342 * 100}%;height:${h / 240 * 100}%">`).join("")}
-  </div>`;
-}
 
 function header() {
   const date = new Intl.DateTimeFormat("ja-JP", { month: "long", day: "numeric", weekday: "short" }).format(new Date()).replace("日(", "日・").replace(")", "");
@@ -36,7 +25,7 @@ function nav(current = "home") {
   const items = [
     ["home", "ホーム", "imgHomeIcon"], ["habits", "習慣", "imgHabitIcon"],
     [null, "蛇の旅", "imgSnakeIcon1"], ["history", "記録", "imgLogIcon"],
-    [null, "設定", "imgGearIcon"]
+    ["settings", "設定", "imgGearIcon"]
   ];
   return `<nav class="journey-nav" aria-label="メインナビゲーション">${items.map(([page, label, image]) =>
     `<button type="button" class="nav-tab" ${page ? `data-page="${page}"` : "disabled"} ${page === current ? 'aria-current="page"' : ""}><span>${icon(image)}</span>${label}</button>`
@@ -44,7 +33,7 @@ function nav(current = "home") {
 }
 
 function bindNavigation() {
-  const pages = { home, habits: showCurrentHabit, history: showHistory };
+  const pages = { home, habits: showCurrentHabit, history: showHistory, settings: showSettings };
   for (const button of root.querySelectorAll("[data-page]")) {
     button.onclick = pages[button.dataset.page];
   }
@@ -54,23 +43,19 @@ function heading(eyebrow, title, description) {
   return `<div class="screen-heading"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${description}</p></div>`;
 }
 
-function currentStreak(dates) {
-  const set = new Set(Array.isArray(dates) ? dates : []);
-  const today = toLocalDateKey(new Date());
-  let day = set.has(today) ? today : getPreviousDateKey(today);
-  let count = 0;
-  while (set.has(day)) {
-    count++;
-    day = getPreviousDateKey(day);
-  }
-  return count;
-}
 
 function home() {
   const habit = getActiveHabit();
+  const growth = getGrowth(habit?.completionDates);
   root.innerHTML = `${header()}<main class="journey-content">
     ${heading("TODAY", "今日のひと歩き", "小さな一歩が、月へつながる。")}
-    ${illustrationMarkup()}
+    ${sceneMarkup(growth.stage)}
+    <section class="journey-card growth-card" aria-label="蛇の成長">
+      <strong id="growth-stage"></strong>
+      <span id="growth-total" class="subtitle"></span>
+      <progress id="growth-progress" max="30" aria-label="月までの進捗"></progress>
+      <span id="growth-next" class="subtitle"></span>
+    </section>
     <section class="journey-card today-card">
       <div class="card-heading"><span class="eyebrow">TODAY’S HABIT</span><span class="status-chip" id="status"></span></div>
       <div class="habit-identity"><span class="identity-icon" id="category-icon"></span>
@@ -78,8 +63,13 @@ function home() {
       </div>
     </section>
     <button class="journey-primary" id="home-action"></button>
-    <div class="streak-strip">${icon("imgLeafIcon")}<strong id="streak"></strong><span>昨日までの記録</span></div>
+    <div class="streak-strip">${icon("imgLeafIcon")}<strong id="streak"></strong><span>達成の継続日数</span></div>
   </main>${nav()}`;
+  root.querySelector("#growth-stage").textContent = `現在の段階　${growth.stage.name}`;
+  root.querySelector("#growth-total").textContent = `累計 ${growth.totalDays} 日`;
+  root.querySelector("#growth-progress").value = Math.min(growth.totalDays, 30);
+  root.querySelector("#growth-next").textContent = growth.nextStage
+    ? `${growth.nextStage.name}まであと ${growth.remainingDays} 日` : "月に到達済み";
   const today = toLocalDateKey(new Date());
   const done = habit?.completionDates?.includes(today);
   root.querySelector("#status").textContent = done ? "達成済み" : "未達成";
@@ -88,16 +78,35 @@ function home() {
     ? [habit.category || "その他", habit.reminderEnabled ? `リマインダー ${habit.reminderTime}` : "毎日"].join(" ・ ")
     : "まずは毎日できる、小さなことから。";
   root.querySelector("#category-icon").innerHTML = icon(categories.find(c => c.label === habit?.category)?.icon || "imgBookIcon");
-  root.querySelector("#streak").textContent = `${currentStreak(habit?.completionDates)}日連続`;
+  root.querySelector("#streak").textContent = `連続 ${calculateStreak(habit?.completionDates, today)} 日`;
   const action = root.querySelector("#home-action");
   action.innerHTML = habit ? `${icon("imgCheckIcon")} ${done ? "今日は達成済み" : "今日を達成"}` : `${icon("imgPlusIcon")} 習慣をつくる`;
   action.disabled = Boolean(done);
   action.addEventListener("click", () => {
     if (!habit) return createScreen();
-    if (completeHabit(habit.id, toLocalDateKey(new Date()))) home();
-    else showError("保存できませんでした。もう一度お試しください。");
+    const date = toLocalDateKey(new Date());
+    const before = getGrowth(habit.completionDates).totalDays;
+    if (completeHabit(habit.id, date)) {
+      const after = getGrowth(getActiveHabit()?.completionDates).totalDays;
+      home();
+      if (before < 30 && after >= 30) showMoonSuccess();
+    } else {
+      showError("保存できませんでした。もう一度お試しください。");
+    }
   });
   bindNavigation();
+}
+
+function showMoonSuccess() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "moon-dialog";
+  dialog.setAttribute("aria-labelledby", "moon-success-title");
+  dialog.innerHTML = `<h2 id="moon-success-title">習慣化成功！月に到達しました</h2>
+    <p class="subtitle">毎日の小さな一歩が月につながりました。</p>
+    <form method="dialog"><button class="journey-primary">閉じる</button></form>`;
+  root.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 
 function showError(message) {
@@ -128,6 +137,51 @@ function showCurrentHabit() {
   renderHabitList(root.querySelector("#habit-list"), undefined, { onSelect: handleHabitSelect });
   bindNavigation();
   root.querySelector("#create-habit").onclick = createScreen;
+}
+
+function showSettings() {
+  root.innerHTML = `${header()}<main class="journey-content">
+    ${heading("SETTINGS", "設定", "アプリ情報と保存データを確認できます。")}
+    <section class="journey-card">
+      <h2>アプリ情報</h2>
+      <p>蛇習慣化アプリ（MICHIRU）</p>
+      <p class="subtitle">バージョン 1.0.0</p>
+    </section>
+    <section class="journey-card">
+      <h2>保存データ</h2>
+      <p class="subtitle">習慣と達成記録は、このブラウザの localStorage に保存されます。</p>
+      <button type="button" class="habit-list__select" id="reset-data">保存データを初期化</button>
+    </section>
+    <button type="button" class="journey-primary" id="settings-back">ホームへ戻る</button>
+  </main>${nav("settings")}`;
+  root.querySelector("#settings-back").onclick = home;
+  root.querySelector("#reset-data").onclick = confirmReset;
+  bindNavigation();
+}
+
+function confirmReset() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "moon-dialog";
+  dialog.setAttribute("aria-labelledby", "reset-title");
+  dialog.innerHTML = `<h2 id="reset-title">保存データを初期化しますか？</h2>
+    <p>すべての習慣と達成記録を削除します。この操作は取り消せません。</p>
+    <p class="field__error" role="alert"></p>
+    <div class="reset-actions">
+      <button type="button" class="habit-list__select" id="reset-cancel" autofocus>キャンセル</button>
+      <button type="button" class="journey-primary" id="reset-confirm">すべて削除する</button>
+    </div>`;
+  root.append(dialog);
+  dialog.querySelector("#reset-cancel").onclick = () => dialog.close();
+  dialog.querySelector("#reset-confirm").onclick = () => {
+    if (clearState()) {
+      dialog.close();
+      home();
+    } else {
+      dialog.querySelector("[role=alert]").textContent = "初期化できませんでした。もう一度お試しください。";
+    }
+  };
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 
 function showHistory() {
