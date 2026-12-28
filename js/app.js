@@ -83,10 +83,29 @@ function home() {
   action.disabled = Boolean(done);
   action.addEventListener("click", () => {
     if (!habit) return createScreen();
-    if (completeHabit(habit.id, toLocalDateKey(new Date()))) home();
-    else showError("保存できませんでした。もう一度お試しください。");
+    const date = toLocalDateKey(new Date());
+    const before = getGrowth(habit.completionDates).totalDays;
+    if (completeHabit(habit.id, date)) {
+      const after = getGrowth(getActiveHabit()?.completionDates).totalDays;
+      home();
+      if (before < 30 && after >= 30) showMoonSuccess();
+    } else {
+      showError("保存できませんでした。もう一度お試しください。");
+    }
   });
   bindNavigation();
+}
+
+function showMoonSuccess() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "moon-dialog";
+  dialog.setAttribute("aria-labelledby", "moon-success-title");
+  dialog.innerHTML = `<h2 id="moon-success-title">習慣化成功！月に到達しました</h2>
+    <p class="subtitle">毎日の小さな一歩が月につながりました。</p>
+    <form method="dialog"><button class="journey-primary">閉じる</button></form>`;
+  root.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 
 function showError(message) {
