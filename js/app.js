@@ -1,5 +1,5 @@
-import { createHabit, validateHabitName, addCompletionDate } from "./habits.js";
-import { loadHabits, saveHabits } from "./storage.js";
+import { getActiveHabit, addHabit, completeHabit, selectHabit } from "./habitService.js";
+import { renderHabitList } from "./habitList.js";
 import { toLocalDateKey, getPreviousDateKey } from "./date.js";
 
 const root = document.querySelector("#app");
@@ -55,7 +55,7 @@ function currentStreak(dates) {
 }
 
 function home() {
-  const habit = loadHabits()[0];
+  const habit = getActiveHabit();
   root.innerHTML = `${header()}<main class="journey-content">
     ${heading("TODAY", "今日のひと歩き", "小さな一歩が、月へつながる。")}
     ${illustrationMarkup()}
@@ -82,11 +82,10 @@ function home() {
   action.disabled = Boolean(done);
   action.addEventListener("click", () => {
     if (!habit) return createScreen();
-    addCompletionDate(habit, toLocalDateKey(new Date()));
-    if (saveHabits([habit, ...loadHabits().slice(1)])) home();
+    if (completeHabit(habit.id, toLocalDateKey(new Date()))) home();
     else showError("保存できませんでした。もう一度お試しください。");
   });
-  root.querySelector("[data-create]").addEventListener("click", () => habit ? showCurrentHabit() : createScreen());
+  root.querySelector("[data-create]").addEventListener("click", showCurrentHabit);
 }
 
 function showError(message) {
@@ -100,24 +99,29 @@ function showError(message) {
   error.textContent = message;
 }
 
+function handleHabitSelect(id) {
+  if (selectHabit(id)) {
+    home();
+  } else {
+    showError("習慣を切り替えられませんでした。もう一度お試しください。");
+  }
+}
+
 function showCurrentHabit() {
-  const habit = loadHabits()[0];
-  if (!habit) return createScreen();
   root.innerHTML = `${header()}<main class="journey-content">
-    ${heading("MY HABIT", "習慣一覧", "今は、このひとつに集中。")}
-    <section class="journey-card"><div class="card-heading"><span>取り組み中</span><span class="status-chip">毎日</span></div>
-    <div class="habit-identity"><span class="identity-icon">${icon(categories.find(c => c.label === habit.category)?.icon || "imgBookIcon")}</span><h2 id="current-name"></h2></div></section>
-    <p class="note-strip">${icon("imgLeafIcon")} 一度に取り組める習慣は1つです。</p>
+    ${heading("MY HABIT", "習慣一覧", "登録した習慣を確認できます。")}
+    <div id="habit-list" aria-live="polite"></div>
+    <button class="journey-primary" id="create-habit">${icon("imgPlusIcon")} 習慣をつくる</button>
   </main>${nav()}`;
-  root.querySelector("#current-name").textContent = habit.name;
+  renderHabitList(root.querySelector("#habit-list"), undefined, { onSelect: handleHabitSelect });
   root.querySelector("[aria-current=page]").removeAttribute("aria-current");
   root.querySelector("[data-create]").setAttribute("aria-current", "page");
   root.querySelector("[data-create]").onclick = () => {};
   root.querySelector(".nav-tab").onclick = home;
+  root.querySelector("#create-habit").onclick = createScreen;
 }
 
 function createScreen() {
-  if (loadHabits().length) return showCurrentHabit();
   root.innerHTML = `<header class="journey-header">
     <button class="header-badge" type="button" id="back" aria-label="キャンセルしてホームに戻る" title="キャンセル">${icon("imgBackIcon")}</button>
     <strong>習慣の設定</strong><span class="date-chip">新規作成</span></header>
@@ -140,10 +144,16 @@ function createScreen() {
           <label class="schedule-row">${icon("imgClockIcon")}<span>通知時刻</span><input type="time" name="time" value="07:30" required></label>
         </div>
       </div>
-    </form></main>
-    <footer class="form-footer"><button class="journey-primary" type="submit" form="habit-form">${icon("imgPlusIcon")} 習慣を登録する</button></footer>`;
+    </form>
+    <section class="journey-card" aria-labelledby="added-heading">
+      <h2 id="added-heading">習慣一覧</h2>
+      <div id="added-habits" aria-live="polite"></div>
+    </section></main>
+    <footer class="form-footer"><button class="journey-primary" type="submit" form="habit-form">${icon("imgPlusIcon")} 追加</button></footer>`;
   root.querySelector("#back").onclick = home;
   const form = root.querySelector("#habit-form");
+  const list = root.querySelector("#added-habits");
+  renderHabitList(list, undefined, { onSelect: handleHabitSelect });
   const reminder = form.elements.reminder;
   const time = form.elements.time;
   reminder.onchange = () => { time.disabled = !reminder.checked; };
@@ -151,23 +161,36 @@ function createScreen() {
     event.preventDefault();
     const name = form.elements.name.value;
     const error = root.querySelector("#name-error");
-    if (!validateHabitName(name)) {
-      error.textContent = "習慣名を1〜50文字で入力してください。";
-      form.elements.name.focus();
-      return;
-    }
+    if (form.dataset.submitting === "true") return;
+    error.textContent = "";
     if (reminder.checked && !time.value) {
       error.textContent = "通知時刻を入力してください。";
       time.focus();
       return;
     }
-    const habit = { ...createHabit(name), category: form.elements.category.value,
-      reminderEnabled: reminder.checked, reminderTime: reminder.checked ? time.value : null };
-    if (!saveHabits([habit])) {
-      error.textContent = "保存できませんでした。もう一度お試しください。";
+    form.dataset.submitting = "true";
+    const submit = root.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      addHabit(name, undefined, {
+        category: form.elements.category.value,
+        reminderEnabled: reminder.checked,
+        reminderTime: time.value
+      });
+    } catch (cause) {
+      error.textContent = cause instanceof TypeError
+        ? "習慣名を1〜50文字で入力してください。"
+        : "保存できませんでした。もう一度お試しください。";
+      form.dataset.submitting = "false";
+      submit.disabled = false;
+      form.elements.name.focus();
       return;
     }
-    home();
+    form.elements.name.value = "";
+    renderHabitList(list, undefined, { onSelect: handleHabitSelect });
+    form.dataset.submitting = "false";
+    submit.disabled = false;
+    form.elements.name.focus();
   };
 }
 

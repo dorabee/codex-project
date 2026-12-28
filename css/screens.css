@@ -144,3 +144,29 @@ button.header-badge { cursor: pointer; }
 @media (min-width: 600px) {
   .journey-app { border-inline: 1px solid var(--journey-border); }
 }
+
+.habit-list {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+.habit-list__item { overflow-wrap: anywhere; }
+.habit-list__item h3 { font-size: 18px; }
+.habit-list__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.habit-list__actions:empty { display: none; }
+.habit-list__empty { color: var(--journey-muted); font-size: 13px; }
+
+.habit-list__select {
+  border: 1px solid var(--journey-green);
+  border-radius: 12px;
+  padding: 8px 12px;
+  min-height: 40px;
+  color: var(--journey-green);
+  background: var(--journey-surface);
+  font-weight: 700;
+  cursor: pointer;
+}
+.habit-list__select:disabled { opacity: .6; cursor: default; }
+.habit-list__select:focus-visible { outline: 3px solid var(--color-focus); }
