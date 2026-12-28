@@ -76,3 +76,18 @@ test("切り替えは再取得後も維持され、達成記録を保持する",
   assert.equal(selectHabit(second.id, failing), false);
   assert.equal(getActiveHabit(storage).id, first.id);
 });
+
+test("今日の達成は一度だけ保存し、別の習慣を変更しない", () => {
+  const storage = memoryStorage();
+  const first = addHabit("読書", storage);
+  const second = addHabit("運動", storage);
+  const date = "2026-12-25";
+  assert.equal(completeHabit(second.id, date, storage), true);
+  const noWrites = { getItem: storage.getItem, setItem() { throw new Error("full"); } };
+  assert.equal(completeHabit(second.id, date, noWrites), true);
+  assert.equal(completeHabit(second.id, "2026-12-26", noWrites), false);
+  assert.equal(completeHabit("missing", date, storage), false);
+  const saved = getHabits(storage);
+  assert.deepEqual(saved.find(h => h.id === first.id).completionDates, []);
+  assert.deepEqual(saved.find(h => h.id === second.id).completionDates, [date]);
+});

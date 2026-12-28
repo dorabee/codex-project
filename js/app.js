@@ -1,5 +1,6 @@
 import { getActiveHabit, addHabit, completeHabit, selectHabit } from "./habitService.js";
 import { renderHabitList } from "./habitList.js";
+import { getCompletionHistory } from "./completionHistory.js";
 import { toLocalDateKey, getPreviousDateKey } from "./date.js";
 
 const root = document.querySelector("#app");
@@ -31,11 +32,22 @@ function header() {
   return `<header class="journey-header"><span class="header-badge">${icon("imgSnakeIcon")}</span><strong>MICHIRU</strong><span class="date-chip">${date}</span></header>`;
 }
 
-function nav() {
-  const items = [["ホーム", "imgHomeIcon"], ["習慣", "imgHabitIcon"], ["蛇の旅", "imgSnakeIcon1"], ["記録", "imgLogIcon"], ["設定", "imgGearIcon"]];
-  return `<nav class="journey-nav" aria-label="メインナビゲーション">${items.map(([label, image], i) =>
-    `<button type="button" class="nav-tab" ${i === 0 ? 'aria-current="page"' : i === 1 ? 'data-create' : 'disabled'}><span>${icon(image)}</span>${label}</button>`
+function nav(current = "home") {
+  const items = [
+    ["home", "ホーム", "imgHomeIcon"], ["habits", "習慣", "imgHabitIcon"],
+    [null, "蛇の旅", "imgSnakeIcon1"], ["history", "記録", "imgLogIcon"],
+    [null, "設定", "imgGearIcon"]
+  ];
+  return `<nav class="journey-nav" aria-label="メインナビゲーション">${items.map(([page, label, image]) =>
+    `<button type="button" class="nav-tab" ${page ? `data-page="${page}"` : "disabled"} ${page === current ? 'aria-current="page"' : ""}><span>${icon(image)}</span>${label}</button>`
   ).join("")}</nav>`;
+}
+
+function bindNavigation() {
+  const pages = { home, habits: showCurrentHabit, history: showHistory };
+  for (const button of root.querySelectorAll("[data-page]")) {
+    button.onclick = pages[button.dataset.page];
+  }
 }
 
 function heading(eyebrow, title, description) {
@@ -78,14 +90,14 @@ function home() {
   root.querySelector("#category-icon").innerHTML = icon(categories.find(c => c.label === habit?.category)?.icon || "imgBookIcon");
   root.querySelector("#streak").textContent = `${currentStreak(habit?.completionDates)}日連続`;
   const action = root.querySelector("#home-action");
-  action.innerHTML = habit ? `${icon("imgCheckIcon")} ${done ? "今日は達成済み" : "今日の達成を記録"}` : `${icon("imgPlusIcon")} 習慣をつくる`;
+  action.innerHTML = habit ? `${icon("imgCheckIcon")} ${done ? "今日は達成済み" : "今日を達成"}` : `${icon("imgPlusIcon")} 習慣をつくる`;
   action.disabled = Boolean(done);
   action.addEventListener("click", () => {
     if (!habit) return createScreen();
     if (completeHabit(habit.id, toLocalDateKey(new Date()))) home();
     else showError("保存できませんでした。もう一度お試しください。");
   });
-  root.querySelector("[data-create]").addEventListener("click", showCurrentHabit);
+  bindNavigation();
 }
 
 function showError(message) {
@@ -112,13 +124,45 @@ function showCurrentHabit() {
     ${heading("MY HABIT", "習慣一覧", "登録した習慣を確認できます。")}
     <div id="habit-list" aria-live="polite"></div>
     <button class="journey-primary" id="create-habit">${icon("imgPlusIcon")} 習慣をつくる</button>
-  </main>${nav()}`;
+  </main>${nav("habits")}`;
   renderHabitList(root.querySelector("#habit-list"), undefined, { onSelect: handleHabitSelect });
-  root.querySelector("[aria-current=page]").removeAttribute("aria-current");
-  root.querySelector("[data-create]").setAttribute("aria-current", "page");
-  root.querySelector("[data-create]").onclick = () => {};
-  root.querySelector(".nav-tab").onclick = home;
+  bindNavigation();
   root.querySelector("#create-habit").onclick = createScreen;
+}
+
+function showHistory() {
+  const habit = getActiveHabit();
+  root.innerHTML = `${header()}<main class="journey-content">
+    ${heading("HISTORY", "達成記録", "挑戦中の習慣の達成日を振り返ります。")}
+    <section class="journey-card" aria-labelledby="history-name">
+      <h2 id="history-name"></h2>
+      <div id="history-list"></div>
+    </section>
+    <button type="button" class="journey-primary" id="history-back">ホームへ戻る</button>
+  </main>${nav("history")}`;
+  root.querySelector("#history-name").textContent = habit?.name ?? "挑戦中の習慣はありません";
+  const container = root.querySelector("#history-list");
+  const dates = getCompletionHistory(habit);
+  if (!dates.length) {
+    const empty = document.createElement("p");
+    empty.className = "subtitle";
+    empty.textContent = "まだ達成記録がありません。ホームから今日の達成を記録しましょう。";
+    container.append(empty);
+  } else {
+    const list = document.createElement("ul");
+    list.className = "history-list";
+    for (const date of dates) {
+      const item = document.createElement("li");
+      const time = document.createElement("time");
+      time.dateTime = date;
+      time.textContent = date;
+      item.append(time);
+      list.append(item);
+    }
+    container.append(list);
+  }
+  root.querySelector("#history-back").onclick = home;
+  bindNavigation();
 }
 
 function createScreen() {
