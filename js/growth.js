@@ -1,4 +1,4 @@
-import { fromLocalDateKey } from "./date.js";
+import { fromLocalDateKey } from "./date.js?v=1.0.0";
 
 export const GROWTH_STAGES = Object.freeze([
   { name: "草原", days: 0, segments: 2 },

@@ -1,4 +1,4 @@
-import { getHabits, getActiveHabit } from "./habitService.js";
+import { getHabits, getActiveHabit } from "./habitService.js?v=1.0.0";
 
 // Render from the service each time so the list reflects the latest saved data.
 export function renderHabitList(container, storage, { onSelect } = {}) {
