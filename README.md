@@ -1,31 +1,47 @@
-# 蛇習慣化アプリ
+# 蛇習慣化アプリ MICHIRU
 
-習慣の達成に応じて蛇を育てる、ブラウザ向けの静的アプリです。
+習慣を達成するたびに蛇が成長し、累計30日で月に到達する静的なブラウザアプリです。
 
-## 起動方法
+## 公開サイト
 
-Python 3 がインストールされた環境で、リポジトリのルートから次を実行します。
+https://dorabee.github.io/codex-project/
+
+GitHub Pages はリポジトリの `main` ブランチのルートから公開します。リポジトリの Settings → Pages で Deploy from a branch、main、/(root) を選択します。
+
+## ローカル起動
+
+Python 3 がある環境で、リポジトリのルートから次を実行します。
 
 ```sh
 python3 -m http.server 8000
 ```
 
-ブラウザで http://localhost:8000/ を開きます。終了するときはターミナルで Control+C を押します。
+ブラウザで http://localhost:8000/ を開きます。終了は Control+C です。ビルドや追加パッケージは不要です。
 
-## ファイル構成
+## 使い方
+
+1. ホームから習慣を作成します。
+2. 「習慣」から挑戦する習慣を選びます。
+3. ホームの「今日を達成」で記録します。
+4. 「記録」で達成日を確認できます。
+5. 「設定」から確認後にアプリの保存データを初期化できます。
+
+習慣と達成記録は利用中のブラウザの localStorage に保存されます。ブラウザや公開先の URL が異なるとデータは共有されません。
+
+## テスト
+
+Node.js 24 で次を実行します。
+
+```sh
+node --test tests/*.test.mjs
+```
+
+## 構成
 
 - `index.html` — アプリの入口
-- `css/app.css` — スタイル
-- `js/app.js` — JavaScript の入口
+- `css/` — 共通スタイルと画面スタイル
+- `js/` — 画面、習慣管理、保存、日付、成長段階
+- `assets/` — SVG 素材
+- `tests/` — 自動テスト
 
-ビルド作業や追加パッケージは不要です。
-
-## 共通UI
-
-- `css/tokens.css` に色、文字、余白、角丸、影、アイコンのサイズを定義します。
-- `css/components.css` にレイアウト、ボタン、カード、フォーム、下部ナビのスタイルを置きます。
-- `css/app.css` は上記を読み込みます。
-- `js/ui.js` の `createBottomNav(items, currentPage)` はナビ要素を返します。各項目は `{ id, label, href }` です。実際の画面のルートができたら app-shell の末尾に追加します。
-- Noto Sans JP は Google Fonts から読み込みます。接続できない場合は端末のフォントに切り替わります。
-
-画面は `app-shell` の中に `container stack` を置き、カードに `card`、ボタンに `button` または `button button--secondary` を指定します。入力は `field` 内に関連付けた `label.field__label` と `input.field__input` を配置します。エラー時は `aria-invalid="true"` と `aria-describedby` で説明文に関連付けます。
+Noto Sans JP は Google Fonts から読み込みます。接続できない場合は端末のフォントを使用します。
