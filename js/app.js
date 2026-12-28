@@ -5,6 +5,7 @@ import { toLocalDateKey } from "./date.js";
 import { calculateStreak } from "./streak.js";
 import { getGrowth } from "./growth.js";
 import { sceneMarkup } from "./scene.js";
+import { clearState } from "./storage.js";
 
 const root = document.querySelector("#app");
 const asset = name => `./assets/${name}.svg`;
@@ -154,7 +155,33 @@ function showSettings() {
     <button type="button" class="journey-primary" id="settings-back">ホームへ戻る</button>
   </main>${nav("settings")}`;
   root.querySelector("#settings-back").onclick = home;
+  root.querySelector("#reset-data").onclick = confirmReset;
   bindNavigation();
+}
+
+function confirmReset() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "moon-dialog";
+  dialog.setAttribute("aria-labelledby", "reset-title");
+  dialog.innerHTML = `<h2 id="reset-title">保存データを初期化しますか？</h2>
+    <p>すべての習慣と達成記録を削除します。この操作は取り消せません。</p>
+    <p class="field__error" role="alert"></p>
+    <div class="reset-actions">
+      <button type="button" class="habit-list__select" id="reset-cancel" autofocus>キャンセル</button>
+      <button type="button" class="journey-primary" id="reset-confirm">すべて削除する</button>
+    </div>`;
+  root.append(dialog);
+  dialog.querySelector("#reset-cancel").onclick = () => dialog.close();
+  dialog.querySelector("#reset-confirm").onclick = () => {
+    if (clearState()) {
+      dialog.close();
+      home();
+    } else {
+      dialog.querySelector("[role=alert]").textContent = "初期化できませんでした。もう一度お試しください。";
+    }
+  };
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 
 function showHistory() {

@@ -215,3 +215,10 @@ button.header-badge { cursor: pointer; }
 }
 .moon-dialog::backdrop { background: rgb(20 35 27 / 55%); }
 .moon-dialog form { margin-top: 16px; }
+.reset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.reset-actions .journey-primary { width: auto; flex: 1; }
