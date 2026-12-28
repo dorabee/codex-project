@@ -2,7 +2,7 @@
 export function snakeMarkup(stage) {
   const count = Math.max(2, Math.min(7, stage.segments));
   const points = Array.from({ length: count }, (_, i) => {
-    const x = 68 + i * (206 / (count - 1));
+    const x = (342 - (count - 1) * 24) / 2 - 5 + i * 24;
     const y = 148 + Math.sin(i * Math.PI / 2) * 13;
     return { x, y };
   });
