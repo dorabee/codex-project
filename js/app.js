@@ -1,7 +1,8 @@
 import { getActiveHabit, addHabit, completeHabit, selectHabit } from "./habitService.js";
 import { renderHabitList } from "./habitList.js";
 import { getCompletionHistory } from "./completionHistory.js";
-import { toLocalDateKey, getPreviousDateKey } from "./date.js";
+import { toLocalDateKey } from "./date.js";
+import { calculateStreak } from "./streak.js";
 
 const root = document.querySelector("#app");
 const asset = name => `./assets/${name}.svg`;
@@ -54,17 +55,6 @@ function heading(eyebrow, title, description) {
   return `<div class="screen-heading"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${description}</p></div>`;
 }
 
-function currentStreak(dates) {
-  const set = new Set(Array.isArray(dates) ? dates : []);
-  const today = toLocalDateKey(new Date());
-  let day = set.has(today) ? today : getPreviousDateKey(today);
-  let count = 0;
-  while (set.has(day)) {
-    count++;
-    day = getPreviousDateKey(day);
-  }
-  return count;
-}
 
 function home() {
   const habit = getActiveHabit();
@@ -78,7 +68,7 @@ function home() {
       </div>
     </section>
     <button class="journey-primary" id="home-action"></button>
-    <div class="streak-strip">${icon("imgLeafIcon")}<strong id="streak"></strong><span>昨日までの記録</span></div>
+    <div class="streak-strip">${icon("imgLeafIcon")}<strong id="streak"></strong><span>達成の継続日数</span></div>
   </main>${nav()}`;
   const today = toLocalDateKey(new Date());
   const done = habit?.completionDates?.includes(today);
@@ -88,7 +78,7 @@ function home() {
     ? [habit.category || "その他", habit.reminderEnabled ? `リマインダー ${habit.reminderTime}` : "毎日"].join(" ・ ")
     : "まずは毎日できる、小さなことから。";
   root.querySelector("#category-icon").innerHTML = icon(categories.find(c => c.label === habit?.category)?.icon || "imgBookIcon");
-  root.querySelector("#streak").textContent = `${currentStreak(habit?.completionDates)}日連続`;
+  root.querySelector("#streak").textContent = `連続 ${calculateStreak(habit?.completionDates, today)} 日`;
   const action = root.querySelector("#home-action");
   action.innerHTML = habit ? `${icon("imgCheckIcon")} ${done ? "今日は達成済み" : "今日を達成"}` : `${icon("imgPlusIcon")} 習慣をつくる`;
   action.disabled = Boolean(done);
