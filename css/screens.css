@@ -185,3 +185,22 @@ button.header-badge { cursor: pointer; }
   color: var(--journey-green);
   font-weight: 700;
 }
+
+.growth-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 342 / 220;
+  overflow: hidden;
+  border-radius: 23px;
+}
+.landscape-art, .snake-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.growth-card progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--journey-green);
+}

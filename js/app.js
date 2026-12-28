@@ -3,6 +3,8 @@ import { renderHabitList } from "./habitList.js";
 import { getCompletionHistory } from "./completionHistory.js";
 import { toLocalDateKey } from "./date.js";
 import { calculateStreak } from "./streak.js";
+import { getGrowth } from "./growth.js";
+import { sceneMarkup } from "./scene.js";
 
 const root = document.querySelector("#app");
 const asset = name => `./assets/${name}.svg`;
@@ -12,21 +14,6 @@ const categories = [
   { label: "読書", icon: "imgBookIcon" },
   { label: "その他", icon: "imgSunIcon" }
 ];
-const illustration = [
-  ["imgFrame", 0, 0, 342, 240], ["imgMoon", 275.8, 19, 23.2, 23.7],
-  ["imgNightSpecks", 93.2, 20.9, 218.9, 32], ["imgValley", 0, 67, 342, 173],
-  ["imgLeftPine", 5, 68, 31, 44], ["imgSmallPine", 27, 87, 20, 29],
-  ["imgRightPine", 312, 73, 29, 38], ["imgRestingShadow", 58.75, 170.65, 189.3, 22.5],
-  ["imgSnake", 63.61, 54.91, 213.38, 132.95], ["imgFernLeft", 7, 182, 44, 40],
-  ["imgFernRight", 290, 182, 37, 40], ["imgOchreSprouts", 45, 174, 231, 51],
-  ["imgFieldStipple", 61, 149.3, 224.7, 66.7]
-];
-
-function illustrationMarkup() {
-  return `<div class="forest-art" role="img" aria-label="森で月を目指す蛇">
-    ${illustration.map(([name, x, y, w, h]) => `<img alt="" src="${asset(name)}" style="left:${x / 342 * 100}%;top:${y / 240 * 100}%;width:${w / 342 * 100}%;height:${h / 240 * 100}%">`).join("")}
-  </div>`;
-}
 
 function header() {
   const date = new Intl.DateTimeFormat("ja-JP", { month: "long", day: "numeric", weekday: "short" }).format(new Date()).replace("日(", "日・").replace(")", "");
@@ -58,9 +45,16 @@ function heading(eyebrow, title, description) {
 
 function home() {
   const habit = getActiveHabit();
+  const growth = getGrowth(habit?.completionDates);
   root.innerHTML = `${header()}<main class="journey-content">
     ${heading("TODAY", "今日のひと歩き", "小さな一歩が、月へつながる。")}
-    ${illustrationMarkup()}
+    ${sceneMarkup(growth.stage)}
+    <section class="journey-card growth-card" aria-label="蛇の成長">
+      <strong id="growth-stage"></strong>
+      <span id="growth-total" class="subtitle"></span>
+      <progress id="growth-progress" max="30" aria-label="月までの進捗"></progress>
+      <span id="growth-next" class="subtitle"></span>
+    </section>
     <section class="journey-card today-card">
       <div class="card-heading"><span class="eyebrow">TODAY’S HABIT</span><span class="status-chip" id="status"></span></div>
       <div class="habit-identity"><span class="identity-icon" id="category-icon"></span>
@@ -70,6 +64,11 @@ function home() {
     <button class="journey-primary" id="home-action"></button>
     <div class="streak-strip">${icon("imgLeafIcon")}<strong id="streak"></strong><span>達成の継続日数</span></div>
   </main>${nav()}`;
+  root.querySelector("#growth-stage").textContent = `現在の段階　${growth.stage.name}`;
+  root.querySelector("#growth-total").textContent = `累計 ${growth.totalDays} 日`;
+  root.querySelector("#growth-progress").value = Math.min(growth.totalDays, 30);
+  root.querySelector("#growth-next").textContent = growth.nextStage
+    ? `${growth.nextStage.name}まであと ${growth.remainingDays} 日` : "月に到達済み";
   const today = toLocalDateKey(new Date());
   const done = habit?.completionDates?.includes(today);
   root.querySelector("#status").textContent = done ? "達成済み" : "未達成";
