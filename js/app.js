@@ -1,11 +1,11 @@
-import { getActiveHabit, addHabit, completeHabit, selectHabit } from "./habitService.js";
-import { renderHabitList } from "./habitList.js";
-import { getCompletionHistory } from "./completionHistory.js";
-import { toLocalDateKey } from "./date.js";
-import { calculateStreak } from "./streak.js";
-import { getGrowth } from "./growth.js";
-import { sceneMarkup } from "./scene.js";
-import { clearState } from "./storage.js";
+import { getActiveHabit, addHabit, completeHabit, selectHabit } from "./habitService.js?v=1.0.0";
+import { renderHabitList } from "./habitList.js?v=1.0.0";
+import { getCompletionHistory } from "./completionHistory.js?v=1.0.0";
+import { toLocalDateKey } from "./date.js?v=1.0.0";
+import { calculateStreak } from "./streak.js?v=1.0.0";
+import { getGrowth } from "./growth.js?v=1.0.0";
+import { sceneMarkup } from "./scene.js?v=1.0.0";
+import { clearState } from "./storage.js?v=1.0.0";
 
 const root = document.querySelector("#app");
 const asset = name => `./assets/${name}.svg`;

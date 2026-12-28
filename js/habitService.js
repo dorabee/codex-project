@@ -1,5 +1,5 @@
-import { validateHabitName, createHabit, findHabitById, addCompletionDate } from "./habits.js";
-import { loadHabits, saveHabits, loadActiveHabitId, saveHabitsWithActiveId, saveActiveHabitId } from "./storage.js";
+import { validateHabitName, createHabit, findHabitById, addCompletionDate } from "./habits.js?v=1.0.0";
+import { loadHabits, saveHabits, loadActiveHabitId, saveHabitsWithActiveId, saveActiveHabitId } from "./storage.js?v=1.0.0";
 
 // An optional storage adapter allows tests to use in-memory storage.
 export function getHabits(storage) {

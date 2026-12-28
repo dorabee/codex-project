@@ -1,4 +1,4 @@
-import { fromLocalDateKey, getPreviousDateKey } from "./date.js";
+import { fromLocalDateKey, getPreviousDateKey } from "./date.js?v=1.0.0";
 
 // Count consecutive calendar days ending today or, if absent, yesterday.
 export function calculateStreak(dates, today) {
