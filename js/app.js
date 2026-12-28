@@ -24,7 +24,7 @@ function nav(current = "home") {
   const items = [
     ["home", "ホーム", "imgHomeIcon"], ["habits", "習慣", "imgHabitIcon"],
     [null, "蛇の旅", "imgSnakeIcon1"], ["history", "記録", "imgLogIcon"],
-    [null, "設定", "imgGearIcon"]
+    ["settings", "設定", "imgGearIcon"]
   ];
   return `<nav class="journey-nav" aria-label="メインナビゲーション">${items.map(([page, label, image]) =>
     `<button type="button" class="nav-tab" ${page ? `data-page="${page}"` : "disabled"} ${page === current ? 'aria-current="page"' : ""}><span>${icon(image)}</span>${label}</button>`
@@ -32,7 +32,7 @@ function nav(current = "home") {
 }
 
 function bindNavigation() {
-  const pages = { home, habits: showCurrentHabit, history: showHistory };
+  const pages = { home, habits: showCurrentHabit, history: showHistory, settings: showSettings };
   for (const button of root.querySelectorAll("[data-page]")) {
     button.onclick = pages[button.dataset.page];
   }
@@ -136,6 +136,25 @@ function showCurrentHabit() {
   renderHabitList(root.querySelector("#habit-list"), undefined, { onSelect: handleHabitSelect });
   bindNavigation();
   root.querySelector("#create-habit").onclick = createScreen;
+}
+
+function showSettings() {
+  root.innerHTML = `${header()}<main class="journey-content">
+    ${heading("SETTINGS", "設定", "アプリ情報と保存データを確認できます。")}
+    <section class="journey-card">
+      <h2>アプリ情報</h2>
+      <p>蛇習慣化アプリ（MICHIRU）</p>
+      <p class="subtitle">バージョン 1.0.0</p>
+    </section>
+    <section class="journey-card">
+      <h2>保存データ</h2>
+      <p class="subtitle">習慣と達成記録は、このブラウザの localStorage に保存されます。</p>
+      <button type="button" class="habit-list__select" id="reset-data">保存データを初期化</button>
+    </section>
+    <button type="button" class="journey-primary" id="settings-back">ホームへ戻る</button>
+  </main>${nav("settings")}`;
+  root.querySelector("#settings-back").onclick = home;
+  bindNavigation();
 }
 
 function showHistory() {
