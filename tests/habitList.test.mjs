@@ -63,3 +63,28 @@ test("選択中は無効で、別の習慣は切り替えを通知する", () =>
   button(first.id).click();
   assert.equal(selected, first.id);
 });
+
+test("編集ボタンは対象の習慣を通知する", () => {
+  const storage = memoryStorage();
+  const habit = addHabit("読書", storage);
+  const container = makeContainer();
+  let edited;
+  renderHabitList(container, storage, { onEdit: item => { edited = item; } });
+  const button = container.children[0].children[0].children[1].children[0];
+  assert.equal(button.textContent, "名前を編集");
+  button.click();
+  assert.equal(edited.id, habit.id);
+});
+
+test("削除ボタンは対象の習慣を通知する", () => {
+  const storage = memoryStorage();
+  const habit = addHabit("読書", storage);
+  const container = makeContainer();
+  let removed;
+  renderHabitList(container, storage, { onDelete: item => { removed = item; } });
+  const button = container.children[0].children[0].children[1].children[0];
+  assert.equal(button.textContent, "削除");
+  button.click();
+  assert.equal(removed.id, habit.id);
+  assert.equal(container.children[0].children.length, 1);
+});

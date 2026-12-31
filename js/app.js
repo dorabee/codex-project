@@ -1,13 +1,18 @@
-import { getActiveHabit, addHabit, completeHabit, selectHabit } from "./habitService.js?v=1.0.0";
-import { renderHabitList } from "./habitList.js?v=1.0.0";
-import { getCompletionHistory } from "./completionHistory.js?v=1.0.0";
-import { toLocalDateKey } from "./date.js?v=1.0.0";
-import { calculateStreak } from "./streak.js?v=1.0.0";
-import { getGrowth } from "./growth.js?v=1.0.0";
-import { sceneMarkup } from "./scene.js?v=1.0.0";
-import { clearState } from "./storage.js?v=1.0.0";
+import { getActiveHabit, addHabit, completeHabit, selectHabit, updateHabitName, deleteHabit } from "./habitService.js?v=1.15.0";
+import { renderHabitList } from "./habitList.js?v=1.15.0";
+import { getCompletionHistory, countMonthCompletions, groupCompletionHistory } from "./completionHistory.js?v=1.15.0";
+import { calendarMonth } from "./calendar.js?v=1.15.0";
+import { toLocalDateKey, recentDateKeys, getPreviousDateKey } from "./date.js?v=1.15.0";
+import { calculateStreak, longestStreak } from "./streak.js?v=1.15.0";
+import { getGrowth, GROWTH_STAGES } from "./growth.js?v=1.15.0";
+import { journeyMapMarkup } from "./journeyMap.js?v=1.15.0";
+import { sceneMarkup } from "./scene.js?v=1.15.0";
+import { bindEditCancel } from "./editCancel.js?v=1.15.0";
+import { getDebugState, setDebugEnabled, advanceDebugDay, resetDebugDays, previewHabit } from "./debugPreview.js?v=1.15.0";
+import { clearState, isHabitStorageEvent } from "./storage.js?v=1.15.0";
 
 const root = document.querySelector("#app");
+const SAVE_ERROR = "保存できませんでした。もう一度お試しください。";
 const asset = name => `./assets/${name}.svg`;
 const icon = name => `<img class="screen-icon" src="${asset(name)}" alt="">`;
 const categories = [
@@ -16,15 +21,15 @@ const categories = [
   { label: "その他", icon: "imgSunIcon" }
 ];
 
-function header() {
+function header(chip) {
   const date = new Intl.DateTimeFormat("ja-JP", { month: "long", day: "numeric", weekday: "short" }).format(new Date()).replace("日(", "日・").replace(")", "");
-  return `<header class="journey-header"><span class="header-badge">${icon("imgSnakeIcon")}</span><strong>MICHIRU</strong><span class="date-chip">${date}</span></header>`;
+  return `<header class="journey-header"><span class="header-badge">${icon("imgSnakeIcon")}</span><strong>MICHIRU</strong><span class="date-chip">${chip ?? date}</span></header>`;
 }
 
 function nav(current = "home") {
   const items = [
     ["home", "ホーム", "imgHomeIcon"], ["habits", "習慣", "imgHabitIcon"],
-    [null, "蛇の旅", "imgSnakeIcon1"], ["history", "記録", "imgLogIcon"],
+    ["journey", "蛇の旅", "imgSnakeIcon1"], ["history", "記録", "imgLogIcon"],
     ["settings", "設定", "imgGearIcon"]
   ];
   return `<nav class="journey-nav" aria-label="メインナビゲーション">${items.map(([page, label, image]) =>
@@ -33,28 +38,58 @@ function nav(current = "home") {
 }
 
 function bindNavigation() {
-  const pages = { home, habits: showCurrentHabit, history: showHistory, settings: showSettings };
+  const pages = { home, habits: showCurrentHabit, history: showHistory, journey: showJourney, settings: showSettings };
   for (const button of root.querySelectorAll("[data-page]")) {
-    button.onclick = pages[button.dataset.page];
+    button.onclick = () => {
+      pages[button.dataset.page]();
+      focusScreenHeading();
+    };
   }
 }
 
+function focusScreenHeading() {
+  const title = root.querySelector("main h1");
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function bindNameValidation(input, error) {
+  const clear = () => {
+    input.removeAttribute("aria-invalid");
+    error.textContent = "";
+  };
+  input.addEventListener("input", clear);
+  return message => {
+    input.setAttribute("aria-invalid", "true");
+    error.textContent = message;
+    input.focus();
+  };
+}
+
 function heading(eyebrow, title, description) {
-  return `<div class="screen-heading"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${description}</p></div>`;
+  return `<div class="screen-heading"><p class="eyebrow">${eyebrow}</p><h1 tabindex="-1">${title}</h1><p class="subtitle">${description}</p></div>`;
 }
 
 
+function getDisplayHabit() {
+  return previewHabit(getActiveHabit(), toLocalDateKey(new Date()), getPreviousDateKey);
+}
+
 function home() {
-  const habit = getActiveHabit();
+  const habit = getDisplayHabit();
   const growth = getGrowth(habit?.completionDates);
   root.innerHTML = `${header()}<main class="journey-content">
     ${heading("TODAY", "今日のひと歩き", "小さな一歩が、月へつながる。")}
+    ${getDebugState().enabled ? '<p class="note-strip">デバッグプレビュー中</p>' : ""}
     ${sceneMarkup(growth.stage)}
     <section class="journey-card growth-card" aria-label="蛇の成長">
       <strong id="growth-stage"></strong>
       <span id="growth-total" class="subtitle"></span>
-      <progress id="growth-progress" max="30" aria-label="月までの進捗"></progress>
+      <progress id="growth-progress" max="75" aria-label="月までの進捗"></progress>
       <span id="growth-next" class="subtitle"></span>
+      <span id="month-total" class="subtitle"></span>
     </section>
     <section class="journey-card today-card">
       <div class="card-heading"><span class="eyebrow">TODAY’S HABIT</span><span class="status-chip" id="status"></span></div>
@@ -63,14 +98,32 @@ function home() {
       </div>
     </section>
     <button class="journey-primary" id="home-action"></button>
+    <section class="journey-card" aria-label="直近7日間">
+      <h2>直近7日間</h2>
+      <div id="recent-days" class="recent-days"></div>
+    </section>
     <div class="streak-strip">${icon("imgLeafIcon")}<strong id="streak"></strong><span>達成の継続日数</span></div>
   </main>${nav()}`;
   root.querySelector("#growth-stage").textContent = `現在の段階　${growth.stage.name}`;
-  root.querySelector("#growth-total").textContent = `累計 ${growth.totalDays} 日`;
-  root.querySelector("#growth-progress").value = Math.min(growth.totalDays, 30);
+  root.querySelector("#growth-total").textContent = `累計 ${growth.totalDays} 日 · エリア ${growth.nextStage ? `${growth.areaDays} / ${growth.areaTarget} 日` : "到達済み"}`;
+  root.querySelector("#growth-progress").value = Math.min(growth.totalDays, 75);
   root.querySelector("#growth-next").textContent = growth.nextStage
     ? `${growth.nextStage.name}まであと ${growth.remainingDays} 日` : "月に到達済み";
   const today = toLocalDateKey(new Date());
+  root.querySelector("#month-total").textContent = `今月の達成 ${countMonthCompletions(habit, today.slice(0, 7))} 日`;
+  const recent = root.querySelector("#recent-days");
+  const completed = new Set(getCompletionHistory(habit));
+  for (const date of recentDateKeys(today).reverse()) {
+    const day = document.createElement("div");
+    day.className = "recent-day" + (completed.has(date) ? " recent-day--done" : "");
+    const label = document.createElement("time");
+    label.dateTime = date;
+    label.textContent = date.slice(5);
+    const status = document.createElement("span");
+    status.textContent = completed.has(date) ? "達成" : "未達";
+    day.append(label, status);
+    recent.append(day);
+  }
   const done = habit?.completionDates?.includes(today);
   root.querySelector("#status").textContent = done ? "達成済み" : "未達成";
   root.querySelector("#habit-name").textContent = habit?.name ?? "習慣をつくろう";
@@ -81,17 +134,22 @@ function home() {
   root.querySelector("#streak").textContent = `連続 ${calculateStreak(habit?.completionDates, today)} 日`;
   const action = root.querySelector("#home-action");
   action.innerHTML = habit ? `${icon("imgCheckIcon")} ${done ? "今日は達成済み" : "今日を達成"}` : `${icon("imgPlusIcon")} 習慣をつくる`;
-  action.disabled = Boolean(done);
+  action.disabled = Boolean(done) || getDebugState().enabled;
   action.addEventListener("click", () => {
-    if (!habit) return createScreen();
+    if (!habit) { createScreen(); focusScreenHeading(); return; }
+    if (getDebugState().enabled) {
+      advanceDebugDay();
+      home();
+      return;
+    }
     const date = toLocalDateKey(new Date());
     const before = getGrowth(habit.completionDates).totalDays;
     if (completeHabit(habit.id, date)) {
       const after = getGrowth(getActiveHabit()?.completionDates).totalDays;
       home();
-      if (before < 30 && after >= 30) showMoonSuccess();
+      if (before < 75 && after >= 75) showMoonSuccess();
     } else {
-      showError("保存できませんでした。もう一度お試しください。");
+      showError(SAVE_ERROR);
     }
   });
   bindNavigation();
@@ -124,8 +182,74 @@ function handleHabitSelect(id) {
   if (selectHabit(id)) {
     home();
   } else {
-    showError("習慣を切り替えられませんでした。もう一度お試しください。");
+    showError(SAVE_ERROR);
   }
+}
+
+function confirmDeleteHabit(habit) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "moon-dialog";
+  dialog.setAttribute("aria-labelledby", "delete-title");
+  dialog.innerHTML = `<h2 id="delete-title">習慣を削除しますか？</h2>
+    <p id="delete-name"></p>
+    <p>この習慣の達成記録も削除されます。取り消せません。</p>
+    <p class="field__error" role="alert"></p>
+    <div class="reset-actions">
+      <button type="button" class="habit-list__select" id="delete-cancel" autofocus>キャンセル</button>
+      <button type="button" class="journey-primary" id="delete-confirm">削除する</button>
+    </div>`;
+  dialog.querySelector("#delete-name").textContent = habit.name;
+  dialog.querySelector("#delete-cancel").onclick = () => dialog.close();
+  dialog.querySelector("#delete-confirm").onclick = () => {
+    if (!deleteHabit(habit.id)) {
+      dialog.querySelector("[role=alert]").textContent = SAVE_ERROR;
+      return;
+    }
+    dialog.close();
+    showCurrentHabit();
+  };
+  root.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+
+function editHabit(habit) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "moon-dialog";
+  dialog.setAttribute("aria-labelledby", "edit-title");
+  dialog.innerHTML = `<h2 id="edit-title">習慣名を編集</h2>
+    <form class="habit-form" novalidate>
+      <div class="form-group">
+        <label for="edit-name">習慣の名前</label>
+        <input id="edit-name" name="name" maxlength="50" required aria-describedby="edit-error">
+        <p id="edit-error" class="field__error" role="alert"></p>
+      </div>
+      <button type="submit" class="journey-primary">保存する</button>
+      <button type="button" class="habit-list__select" id="edit-cancel">キャンセル</button>
+    </form>`;
+  const form = dialog.querySelector("form");
+  const input = form.elements.name;
+  input.value = habit.name;
+  const invalidName = bindNameValidation(input, dialog.querySelector("#edit-error"));
+  bindEditCancel(dialog.querySelector("#edit-cancel"), dialog);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const error = dialog.querySelector("#edit-error");
+    if (!input.value.trim() || input.value.trim().length > 50) {
+      invalidName("習慣名を1〜50文字で入力してください。");
+      return;
+    }
+    if (!updateHabitName(habit.id, input.value)) {
+      error.textContent = SAVE_ERROR;
+      return;
+    }
+    dialog.close();
+    showCurrentHabit();
+  };
+  root.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+  input.focus();
 }
 
 function showCurrentHabit() {
@@ -134,9 +258,44 @@ function showCurrentHabit() {
     <div id="habit-list" aria-live="polite"></div>
     <button class="journey-primary" id="create-habit">${icon("imgPlusIcon")} 習慣をつくる</button>
   </main>${nav("habits")}`;
-  renderHabitList(root.querySelector("#habit-list"), undefined, { onSelect: handleHabitSelect });
+  renderHabitList(root.querySelector("#habit-list"), undefined, { onSelect: handleHabitSelect, onEdit: editHabit, onDelete: confirmDeleteHabit });
   bindNavigation();
-  root.querySelector("#create-habit").onclick = createScreen;
+  root.querySelector("#create-habit").onclick = () => { createScreen(); focusScreenHeading(); };
+}
+
+function showJourney() {
+  const growth = getGrowth(getDisplayHabit()?.completionDates);
+  root.innerHTML = `${header(`CH. ${String(GROWTH_STAGES.indexOf(growth.stage) + 1).padStart(2, "0")}`)}<main class="journey-content">
+    ${heading("GROWTH", "蛇の旅", "1日達成するごとに、蛇が1マス伸びます。")}
+    ${getDebugState().enabled ? '<p class="note-strip">デバッグプレビュー中</p>' : ""}
+    <button type="button" class="habit-list__select" id="jump-current">現在地へ移動</button>
+    ${journeyMapMarkup(growth.totalDays)}
+    <section class="journey-card">
+      <div class="card-heading"><span class="eyebrow" id="journey-chapter"></span>
+      <span class="status-chip" id="journey-count"></span></div>
+      <h2 id="journey-stage"></h2>
+      <p class="subtitle" id="journey-next"></p>
+    </section>
+    <details class="journey-card">
+      <summary>成長チェックポイント</summary>
+      <ol id="journey-checkpoints" class="checkpoint-list"></ol>
+    </details>
+  </main>${nav("journey")}`;
+  root.querySelector("#journey-chapter").textContent = "CURRENT STAGE";
+  root.querySelector("#journey-count").textContent = `累計 ${growth.totalDays} 日 · エリア ${growth.nextStage ? `${growth.areaDays} / ${growth.areaTarget} 日` : "到達済み"}`;
+  root.querySelector("#journey-stage").textContent = growth.stage.name;
+  root.querySelector("#journey-next").textContent = growth.nextStage
+    ? `あと${growth.remainingDays}日で「${growth.nextStage.name}」へ。` : "月に到達済み";
+  const checkpoints = root.querySelector("#journey-checkpoints");
+  for (const stage of GROWTH_STAGES) {
+    const item = document.createElement("li");
+    item.textContent = `${stage.name} · ${stage.days} 日 · ${growth.totalDays >= stage.days ? "到達済み" : "未到達"}`;
+    checkpoints.append(item);
+  }
+  root.querySelector("#jump-current").onclick = () => {
+    root.querySelector("[data-current-position]").scrollIntoView({ block: "center", behavior: "auto" });
+  };
+  bindNavigation();
 }
 
 function showSettings() {
@@ -148,12 +307,40 @@ function showSettings() {
       <p class="subtitle">バージョン 1.0.0</p>
     </section>
     <section class="journey-card">
+      <h2>デバッグモード</h2>
+      <p class="subtitle">このタブだけで成長をプレビューします。保存済みの習慣は変更しません。</p>
+      <label class="schedule-row"><span>デバッグモードを有効にする</span>
+        <input type="checkbox" class="switch" id="debug-enabled">
+      </label>
+      <div id="debug-controls" hidden>
+        <p id="debug-count" class="subtitle"></p>
+        <div class="reset-actions">
+          <button type="button" class="journey-primary" id="debug-advance">1日達成したことにする</button>
+          <button type="button" class="habit-list__select" id="debug-reset">プレビューを戻す</button>
+        </div>
+      </div>
+    </section>
+    <section class="journey-card">
       <h2>保存データ</h2>
       <p class="subtitle">習慣と達成記録は、このブラウザの localStorage に保存されます。</p>
       <button type="button" class="habit-list__select" id="reset-data">保存データを初期化</button>
     </section>
     <button type="button" class="journey-primary" id="settings-back">ホームへ戻る</button>
   </main>${nav("settings")}`;
+  const toggle = root.querySelector("#debug-enabled");
+  const controls = root.querySelector("#debug-controls");
+  const advance = root.querySelector("#debug-advance");
+  function refreshDebugControls() {
+    const state = getDebugState();
+    toggle.checked = state.enabled;
+    controls.hidden = !state.enabled;
+    root.querySelector("#debug-count").textContent = `プレビュー累計 ${state.days} / 75 日`;
+    advance.disabled = state.days >= 75;
+  }
+  toggle.onchange = () => { setDebugEnabled(toggle.checked); refreshDebugControls(); };
+  advance.onclick = () => { advanceDebugDay(); refreshDebugControls(); };
+  root.querySelector("#debug-reset").onclick = () => { resetDebugDays(); refreshDebugControls(); };
+  refreshDebugControls();
   root.querySelector("#settings-back").onclick = home;
   root.querySelector("#reset-data").onclick = confirmReset;
   bindNavigation();
@@ -171,50 +358,112 @@ function confirmReset() {
       <button type="button" class="journey-primary" id="reset-confirm">すべて削除する</button>
     </div>`;
   root.append(dialog);
+  const origin = root.querySelector("#reset-data");
+  let resetSucceeded = false;
   dialog.querySelector("#reset-cancel").onclick = () => dialog.close();
   dialog.querySelector("#reset-confirm").onclick = () => {
     if (clearState()) {
+      resetSucceeded = true;
+      setDebugEnabled(false);
       dialog.close();
       home();
+      focusScreenHeading();
     } else {
-      dialog.querySelector("[role=alert]").textContent = "初期化できませんでした。もう一度お試しください。";
+      dialog.querySelector("[role=alert]").textContent = SAVE_ERROR;
     }
   };
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (!resetSucceeded) origin?.focus();
+  }, { once: true });
   dialog.showModal();
 }
 
 function showHistory() {
-  const habit = getActiveHabit();
+  const habit = getDisplayHabit();
   root.innerHTML = `${header()}<main class="journey-content">
     ${heading("HISTORY", "達成記録", "挑戦中の習慣の達成日を振り返ります。")}
     <section class="journey-card" aria-labelledby="history-name">
       <h2 id="history-name"></h2>
+      <p id="best-streak" class="subtitle"></p>
       <div id="history-list"></div>
+      <details><summary>月別の達成日一覧</summary><div id="history-groups"></div></details>
     </section>
     <button type="button" class="journey-primary" id="history-back">ホームへ戻る</button>
   </main>${nav("history")}`;
   root.querySelector("#history-name").textContent = habit?.name ?? "挑戦中の習慣はありません";
   const container = root.querySelector("#history-list");
-  const dates = getCompletionHistory(habit);
-  if (!dates.length) {
-    const empty = document.createElement("p");
-    empty.className = "subtitle";
-    empty.textContent = "まだ達成記録がありません。ホームから今日の達成を記録しましょう。";
-    container.append(empty);
-  } else {
+  root.querySelector("#best-streak").textContent = `連続記録の自己ベスト ${longestStreak(habit?.completionDates)} 日`;
+  const groups = root.querySelector("#history-groups");
+  const historyGroups = groupCompletionHistory(habit);
+  if (!historyGroups.length) groups.textContent = "達成記録はありません。";
+  for (const group of historyGroups) {
+    const section = document.createElement("section");
+    const title = document.createElement("h3");
+    title.textContent = `${group.month} · ${new Set(group.dates).size} 日`;
     const list = document.createElement("ul");
-    list.className = "history-list";
-    for (const date of dates) {
+    for (const date of new Set(group.dates)) {
       const item = document.createElement("li");
-      const time = document.createElement("time");
-      time.dateTime = date;
-      time.textContent = date;
-      item.append(time);
+      item.textContent = date;
       list.append(item);
     }
-    container.append(list);
+    section.append(title, list);
+    groups.append(section);
   }
+  const dates = new Set(getCompletionHistory(habit));
+  const today = toLocalDateKey(new Date());
+  let offset = 0;
+  function renderCalendar() {
+    const month = calendarMonth(today, offset);
+    container.replaceChildren();
+    const controls = document.createElement("div");
+    controls.className = "calendar-controls";
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "habit-list__select";
+    previous.textContent = "前月";
+    const title = document.createElement("h3");
+    title.textContent = month.key + ` · ${countMonthCompletions(habit, month.key)} 日`;
+    title.setAttribute("aria-live", "polite");
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "habit-list__select";
+    next.textContent = "翌月";
+    previous.onclick = () => { offset--; renderCalendar(); container.querySelector("button").focus(); };
+    next.onclick = () => { offset++; renderCalendar(); container.querySelector(".calendar-next").focus(); };
+    next.classList.add("calendar-next");
+    controls.append(previous, title, next);
+    const grid = document.createElement("div");
+    grid.className = "calendar-grid";
+    for (const weekday of ["日", "月", "火", "水", "木", "金", "土"]) {
+      const label = document.createElement("span");
+      label.className = "calendar-weekday";
+      label.textContent = weekday;
+      grid.append(label);
+    }
+    for (let i = 0; i < month.leading; i++) {
+      const blank = document.createElement("span");
+      blank.setAttribute("aria-hidden", "true");
+      grid.append(blank);
+    }
+    for (const date of month.days) {
+      const day = document.createElement("span");
+      const completed = dates.has(date);
+      day.className = "calendar-day" + (completed ? " calendar-day--done" : "");
+      day.textContent = String(Number(date.slice(-2))) + (completed ? " ✓" : "");
+      day.setAttribute("aria-label", date + (completed ? " 達成" : " 記録なし"));
+      if (date === today) day.setAttribute("aria-current", "date");
+      grid.append(day);
+    }
+    container.append(controls, grid);
+    if (!month.days.some(date => dates.has(date))) {
+      const empty = document.createElement("p");
+      empty.className = "subtitle";
+      empty.textContent = "この月の達成記録はありません。";
+      container.append(empty);
+    }
+  }
+  renderCalendar();
   root.querySelector("#history-back").onclick = home;
   bindNavigation();
 }
@@ -248,10 +497,11 @@ function createScreen() {
       <div id="added-habits" aria-live="polite"></div>
     </section></main>
     <footer class="form-footer"><button class="journey-primary" type="submit" form="habit-form">${icon("imgPlusIcon")} 追加</button></footer>`;
-  root.querySelector("#back").onclick = home;
+  root.querySelector("#back").onclick = () => { home(); focusScreenHeading(); };
   const form = root.querySelector("#habit-form");
   const list = root.querySelector("#added-habits");
-  renderHabitList(list, undefined, { onSelect: handleHabitSelect });
+  renderHabitList(list, undefined, { onSelect: handleHabitSelect, onEdit: editHabit, onDelete: confirmDeleteHabit });
+  const invalidName = bindNameValidation(form.elements.name, root.querySelector("#name-error"));
   const reminder = form.elements.reminder;
   const time = form.elements.time;
   reminder.onchange = () => { time.disabled = !reminder.checked; };
@@ -276,20 +526,55 @@ function createScreen() {
         reminderTime: time.value
       });
     } catch (cause) {
-      error.textContent = cause instanceof TypeError
-        ? "習慣名を1〜50文字で入力してください。"
-        : "保存できませんでした。もう一度お試しください。";
+      if (cause instanceof TypeError) invalidName("習慣名を1〜50文字で入力してください。");
+      else error.textContent = SAVE_ERROR;
       form.dataset.submitting = "false";
       submit.disabled = false;
       form.elements.name.focus();
       return;
     }
     form.elements.name.value = "";
-    renderHabitList(list, undefined, { onSelect: handleHabitSelect });
+    renderHabitList(list, undefined, { onSelect: handleHabitSelect, onEdit: editHabit, onDelete: confirmDeleteHabit });
     form.dataset.submitting = "false";
     submit.disabled = false;
     form.elements.name.focus();
   };
 }
 
+
+let displayedDate = toLocalDateKey(new Date());
+let pendingRefresh = false;
+function refreshVisibleScreen() {
+  if (root.querySelector("dialog[open]")) {
+    pendingRefresh = true;
+    return;
+  }
+  pendingRefresh = false;
+  if (root.querySelector("#habit-form")) {
+    renderHabitList(root.querySelector("#added-habits"), undefined, {
+      onSelect: handleHabitSelect, onEdit: editHabit, onDelete: confirmDeleteHabit
+    });
+    return;
+  }
+  const page = root.querySelector('[aria-current="page"]')?.dataset.page;
+  const pages = { home, habits: showCurrentHabit, history: showHistory, journey: showJourney, settings: showSettings };
+  pages[page]?.();
+}
+window.addEventListener("storage", event => {
+  if (isHabitStorageEvent(event)) refreshVisibleScreen();
+});
+root.addEventListener("close", () => {
+  if (pendingRefresh) queueMicrotask(refreshVisibleScreen);
+}, true);
+function checkLocalDay() {
+  const today = toLocalDateKey(new Date());
+  if (today === displayedDate) return;
+  displayedDate = today;
+  if (root.querySelector('[aria-current="page"][data-page="home"]')) refreshVisibleScreen();
+}
+window.setInterval(checkLocalDay, 15000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkLocalDay();
+});
+window.addEventListener("focus", checkLocalDay);
 home();

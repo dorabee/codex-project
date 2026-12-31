@@ -31,3 +31,14 @@ export function getPreviousDateKey(dateKey) {
   date.setDate(date.getDate() - 1);
   return toLocalDateKey(date);
 }
+
+export function recentDateKeys(today, count = 7) {
+  const days = [];
+  let date = today;
+  for (let i = 0; i < count; i++) {
+    fromLocalDateKey(date);
+    days.push(date);
+    if (i + 1 < count) date = getPreviousDateKey(date);
+  }
+  return days;
+}

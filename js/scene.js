@@ -1,4 +1,4 @@
-import { snakeMarkup } from "./snake.js?v=1.0.0";
+import { snakeMarkup } from "./snake.js?v=1.15.0";
 
 // Each landscape uses the same viewBox so the snake stays within the scene.
 const landscapes = {

@@ -91,3 +91,16 @@ test("今日の達成は一度だけ保存し、別の習慣を変更しない",
   assert.deepEqual(saved.find(h => h.id === first.id).completionDates, []);
   assert.deepEqual(saved.find(h => h.id === second.id).completionDates, [date]);
 });
+
+test("選択中の削除では次の習慣を選び、非選択の削除では選択を維持する", () => {
+  const storage = memoryStorage();
+  const first = addHabit("読書", storage);
+  const second = addHabit("運動", storage);
+  const third = addHabit("散歩", storage);
+  assert.equal(deleteHabit(second.id, storage), true);
+  assert.equal(getActiveHabit(storage).id, third.id);
+  assert.equal(deleteHabit(third.id, storage), true);
+  assert.equal(getActiveHabit(storage).id, first.id);
+  assert.equal(deleteHabit(first.id, storage), true);
+  assert.equal(getActiveHabit(storage), null);
+});

@@ -39,3 +39,12 @@ test("DST の開始と終了でも前日は暦日で計算する", () => {
     env: { ...process.env, TZ: "America/New_York" }
   });
 });
+
+test("直近7日は月末と年末をまたぐ", async () => {
+  const { recentDateKeys } = await import("../js/date.js");
+  const days = recentDateKeys("2027-01-02");
+  assert.equal(days.length, 7);
+  assert.equal(days[0], "2027-01-02");
+  assert.equal(days[2], "2026-12-31");
+  assert.equal(days[6], "2026-12-27");
+});

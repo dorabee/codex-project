@@ -1,5 +1,5 @@
-import { validateHabitName, createHabit, findHabitById, addCompletionDate } from "./habits.js?v=1.0.0";
-import { loadHabits, saveHabits, loadActiveHabitId, saveHabitsWithActiveId, saveActiveHabitId } from "./storage.js?v=1.0.0";
+import { validateHabitName, createHabit, findHabitById, addCompletionDate } from "./habits.js?v=1.15.0";
+import { loadHabits, saveHabits, loadActiveHabitId, saveHabitsWithActiveId, saveActiveHabitId } from "./storage.js?v=1.15.0";
 
 // An optional storage adapter allows tests to use in-memory storage.
 export function getHabits(storage) {
@@ -31,8 +31,9 @@ export function deleteHabit(id, storage) {
   const habits = getHabits(storage);
   if (!findHabitById(id, habits)) return false;
   const remaining = habits.filter(habit => habit.id !== id);
-  const activeId = loadActiveHabitId(storage);
-  return saveHabitsWithActiveId(remaining, activeId === id ? (remaining[0]?.id ?? null) : activeId, storage);
+  const activeId = (findHabitById(loadActiveHabitId(storage), habits) ?? habits[0])?.id;
+  const nextId = activeId === id ? (remaining[0]?.id ?? null) : activeId;
+  return saveHabitsWithActiveId(remaining, nextId ?? null, storage);
 }
 
 export function updateHabitName(id, newName, storage) {

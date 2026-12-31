@@ -1,7 +1,7 @@
-import { getHabits, getActiveHabit } from "./habitService.js?v=1.0.0";
+import { getHabits, getActiveHabit } from "./habitService.js?v=1.15.0";
 
 // Render from the service each time so the list reflects the latest saved data.
-export function renderHabitList(container, storage, { onSelect } = {}) {
+export function renderHabitList(container, storage, { onSelect, onEdit, onDelete } = {}) {
   const document = container.ownerDocument;
   const habits = [...getHabits(storage)].sort((a, b) =>
     String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))
@@ -34,6 +34,22 @@ export function renderHabitList(container, storage, { onSelect } = {}) {
       select.disabled = habit.id === activeId;
       select.addEventListener("click", () => onSelect(habit.id));
       actions.append(select);
+    }
+    if (onEdit) {
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "habit-list__select";
+      edit.textContent = "名前を編集";
+      edit.addEventListener("click", () => onEdit(habit));
+      actions.append(edit);
+    }
+    if (onDelete) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "habit-list__select";
+      remove.textContent = "削除";
+      remove.addEventListener("click", () => onDelete(habit));
+      actions.append(remove);
     }
     item.append(name, actions);
     if (habit.id === activeId) {
