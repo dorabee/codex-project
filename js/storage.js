@@ -79,3 +79,8 @@ export function clearState(storage) {
     return false;
   }
 }
+
+// Only changes to this application's keys should refresh another tab.
+export function isHabitStorageEvent(event) {
+  return event.key === null || event.key === STORAGE_KEY || event.key === ACTIVE_HABIT_KEY;
+}

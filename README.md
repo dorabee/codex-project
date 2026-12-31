@@ -1,6 +1,6 @@
 # 蛇習慣化アプリ MICHIRU
 
-習慣を達成するたびに蛇が成長し、累計30日で月に到達する静的なブラウザアプリです。
+習慣を達成するたびに蛇が成長し、累計75日で月に到達する静的なブラウザアプリです。
 
 ## 公開サイト
 
@@ -45,3 +45,15 @@ node --test tests/*.test.mjs
 - `tests/` — 自動テスト
 
 Noto Sans JP は Google Fonts から読み込みます。接続できない場合は端末のフォントを使用します。
+
+## ブラウザ回帰テスト
+
+Node.js 24 と Playwright を使用します。初回は次を実行してください。
+
+```sh
+npm install
+npx playwright install chromium
+npm run test:browser
+```
+
+テスト専用のブラウザコンテキストと一時ポートを使用し、通常のブラウザの保存データには触れません。インストール済みの Google Chrome を使う場合は `CHROME_CHANNEL=chrome npm run test:browser` を実行します。

@@ -222,3 +222,117 @@ button.header-badge { cursor: pointer; }
   margin-top: 16px;
 }
 .reset-actions .journey-primary { width: auto; flex: 1; }
+.history-month { display: grid; gap: 8px; margin-top: 16px; }
+.history-month h3 { color: var(--journey-green); font-size: 16px; }
+.calendar-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 12px 0;
+}
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.calendar-weekday, .calendar-day {
+  text-align: center;
+  font-size: 12px;
+}
+.calendar-weekday { color: var(--journey-muted); padding: 4px 0; }
+.calendar-day {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  border-radius: 9px;
+  background: var(--journey-soft);
+  color: var(--journey-text);
+}
+.calendar-day--done { background: var(--journey-green); color: white; font-weight: 700; }
+.calendar-day[aria-current="date"] { outline: 2px solid var(--journey-green); outline-offset: -2px; }
+.recent-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.recent-day {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+  padding: 6px 0;
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--journey-muted);
+  background: var(--journey-soft);
+}
+.recent-day--done { background: var(--journey-green); color: white; }
+.stage-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.journey-map {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 342 / 728;
+  overflow: hidden;
+  border-radius: 23px;
+  background: #163729;
+  color: #f7f6ee;
+}
+.journey-map__layer, .journey-map__snake, .journey-map__marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.journey-map__heading {
+  position: absolute;
+  top: 2.75%;
+  left: 5.85%;
+  display: grid;
+  gap: 4px;
+}
+.journey-map__heading small {
+  font-size: 9px;
+  letter-spacing: 1.6px;
+  font-weight: 700;
+  color: #afc3a6;
+}
+.journey-map__heading strong { font-size: 17px; }
+.journey-map__current {
+  position: absolute;
+  left: 15.8%;
+  padding: 5px 10px;
+  background: #d8eaae;
+  color: #20372a;
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.journey-map__chapter { display: none; }
+/* One continuous map, with the Figma artwork repeated along the route. */
+.journey-map { aspect-ratio: auto; }
+.journey-map__full { display: block; width: 100%; height: auto; }
+.journey-map__heading { top: 12px; left: 5.85%; }
+#jump-current { align-self: flex-end; }
+.checkpoint-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  margin: 8px 0 0;
+  color: var(--journey-muted);
+  font-size: 13px;
+}
+
+/* Habit names may contain long unbroken Japanese or Latin text. */
+.habit-identity > div, #history-name, .habit-list__item h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.screen-heading h1:focus { outline: none; }

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 342 728" width="342" height="728">
+<defs>
+ <linearGradient id="air" x2="0" y2="1"><stop stop-color="#779eb7"/><stop offset=".48" stop-color="#a4bdc0"/><stop offset="1" stop-color="#708e73"/></linearGradient>
+ <linearGradient id="rock" x2="1" y2="1"><stop stop-color="#718995"/><stop offset="1" stop-color="#435e68"/></linearGradient>
+</defs>
+<path d="M0 0h342v728H0z" fill="url(#air)"/>
+<!-- Distant ridges and a single main massif -->
+<path d="M0 160L37 103 63 119 112 49 151 98 193 69 238 125 290 56 342 110V310H0z" fill="#849da7"/>
+<path d="M0 207L49 146 83 174 146 72 183 125 208 111 273 221 304 177 342 220V430H0z" fill="url(#rock)"/>
+<path d="M146 72L112 195 144 170 125 259 176 220 183 125z" fill="#536d7b"/>
+<path d="M146 72L117 118 133 111 141 125 151 112 167 119z M49 146l-19 25 18-8 12 9z M304 177l-16 22 18-8 12 13z" fill="#d7e2df"/>
+<!-- Sloping valley walls lead toward the foreground -->
+<path d="M0 220Q40 230 72 291L126 356 172 435 215 510 267 595 342 651V728H0z" fill="#58776e"/>
+<path d="M342 245L301 282 266 342 238 366 220 423 185 477 143 549 82 634 0 694V728h342z" fill="#648273"/>
+<path d="M342 330L291 365 257 420 233 456 212 498 170 552 130 615 78 670 0 715V728h342z" fill="#789477"/>
+<path d="M0 322L43 353 76 402 109 443 131 494 163 541 184 600 234 654 311 704 342 717V728H0z" fill="#6a876f"/>
+<path d="M0 471Q45 470 78 512L123 572 164 637 221 684 303 728H0z" fill="#819b79"/>
+<path d="M342 524Q290 561 255 612L211 662 164 701 109 728h233z" fill="#8ca27d"/>
+<g fill="none" stroke-linecap="round" opacity=".55">
+ <path d="M8 280l48 55 22 43 M27 349l44 66 30 39 M333 293l-34 35-23 43 M318 402l-38 46-23 47 M17 522l48 41 36 56 M321 570l-41 43-22 37" stroke="#a3b39a" stroke-width="2"/>
+ <path d="M147 145l-15 48 M160 156l14 36 M191 247l29 46 M87 208l-26 44" stroke="#405c69" stroke-width="2"/>
+</g>
+</svg>
